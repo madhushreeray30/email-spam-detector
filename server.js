@@ -1,9 +1,11 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use(express.static(__dirname));
 
 // Spam keywords and patterns
 const SPAM_KEYWORDS = [
@@ -94,7 +96,13 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK' });
 });
 
+// Serve index.html for root path
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
-  console.log(`✅ Spam Detector running on port ${PORT}`);
+  console.log(`✅ Spam Detector running on http://localhost:${PORT}`);
+  console.log(`📧 Open your browser and go to http://localhost:${PORT}`);
 });
