@@ -72,12 +72,12 @@ Email spam detection is a critical problem for businesses and individuals. This 
 
 ```bash
 # 1. Navigate to project
-cd c:\Users\Admin\Desktop\email-spam-detector
+cd Golden\ Response
 
 # 2. Install Python dependencies
-pip install scikit-learn pandas numpy joblib kaggle
+pip install -r requirements.txt
 
-# 3. Install Node.js dependencies
+# 3. Install Node.js dependencies (installs packages from package.json)
 npm install
 
 # 4. Download dataset and train model
@@ -89,6 +89,8 @@ npm start
 
 # 6. Open http://localhost:3001 in browser
 ```
+
+**Note:** `node_modules/` is not included in the repository (see `.gitignore`). Run `npm install` to install all Node.js dependencies locally. This keeps the repository lightweight and allows each user to install compatible versions for their environment.
 
 **Or use Windows automation:**
 ```bash
