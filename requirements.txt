@@ -1,0 +1,15 @@
+# Email Spam Detector - Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Machine Learning & Data Processing
+scikit-learn==1.3.2
+pandas==2.1.3
+numpy==1.26.2
+joblib==1.3.2
+
+# Dataset Management
+kaggle==1.5.13
+
+# Optional: Development and utilities
+requests==2.31.0
+python-dotenv==1.0.0

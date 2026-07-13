@@ -1,95 +1,105 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const { spawn } = require('child_process');
+const fs = require('fs');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.static(__dirname));
 
-// Spam keywords and patterns
-const SPAM_KEYWORDS = [
-  'winner', 'congratulations', 'claim', 'urgent', 'act now',
-  'limited time', 'free money', 'click here', 'verify account',
-  'confirm identity', 'update payment', 'suspicious', 'unusual activity',
-  'bitcoin', 'crypto', 'forex', 'loan', 'nigerian prince',
-  'viagra', 'casino', 'lottery', 'pharmacy', 'weight loss',
-  'click bait', 'unsubscribe', 'dear sir', 'dear madam',
-  'dear customer', 'dear user', 're-activate', 'reactivate'
-];
+let mlModel = null;
+
+function predictWithML(text) {
+  return new Promise((resolve) => {
+    const scriptDir = __dirname;
+    const pythonScript = `
+import joblib
+import os
+os.chdir('${scriptDir.replace(/\\/g, '\\\\')}')
+model = joblib.load('spam_model.pkl')
+vectorizer = joblib.load('vectorizer.pkl')
+text_vec = vectorizer.transform(['${text.replace(/'/g, "\\'")}'])
+pred = model.predict(text_vec)[0]
+prob = model.predict_proba(text_vec)[0]
+spam_prob = prob[1] * 100 if len(prob) > 1 else 0
+print(f'{pred},{spam_prob:.2f}')
+`;
+
+    const pythonProcess = spawn('python', ['-c', pythonScript], {
+      cwd: scriptDir
+    });
+
+    let output = '';
+    let errorOutput = '';
+
+    pythonProcess.stdout.on('data', (data) => {
+      output += data.toString();
+    });
+
+    pythonProcess.stderr.on('data', (data) => {
+      errorOutput += data.toString();
+    });
+
+    pythonProcess.on('close', (code) => {
+      if (code === 0 && output.trim()) {
+        try {
+          const [pred, prob] = output.trim().split(',');
+          resolve({
+            isSpam: pred === '1',
+            confidence: parseFloat(prob)
+          });
+        } catch (e) {
+          console.error('Parse error:', e, 'Output:', output);
+          resolve({ isSpam: false, confidence: 0 });
+        }
+      } else {
+        if (errorOutput) console.error('Python error:', errorOutput);
+        resolve({ isSpam: false, confidence: 0 });
+      }
+    });
+
+    pythonProcess.on('error', (err) => {
+      console.error('Process error:', err);
+      resolve({ isSpam: false, confidence: 0 });
+    });
+  });
+}
 
 function detectSpam(email, subject, body) {
-  let spamScore = 0;
-  const detectedSpamWords = [];
-
-  const text = `${email} ${subject} ${body}`.toLowerCase();
-
-  // Check for spam keywords
-  SPAM_KEYWORDS.forEach(keyword => {
-    if (text.includes(keyword)) {
-      spamScore += 10;
-      detectedSpamWords.push(keyword);
-    }
-  });
-
-  // Check for multiple exclamation marks
-  if ((body.match(/!/g) || []).length > 3) {
-    spamScore += 15;
-    detectedSpamWords.push('multiple exclamation marks');
-  }
-
-  // Check for ALL CAPS
-  const capsLetters = (body.match(/[A-Z]/g) || []).length;
-  const totalLetters = (body.match(/[a-zA-Z]/g) || []).length;
-  if (totalLetters > 0 && capsLetters / totalLetters > 0.5) {
-    spamScore += 20;
-    detectedSpamWords.push('excessive uppercase');
-  }
-
-  // Check for suspicious links
-  if (text.match(/bit\.ly|tinyurl|short\.link/gi)) {
-    spamScore += 25;
-    detectedSpamWords.push('shortened URL');
-  }
-
-  // Check for email spoofing attempts
-  if (text.includes('from:') && text.includes('@') && email !== text.split('from:')[1].split(' ')[0]) {
-    spamScore += 15;
-    detectedSpamWords.push('email spoofing');
-  }
-
-  // Check for numbers instead of letters
-  if (text.match(/0|1|3|4|5|7|8|9/g) && text.match(/0/g).length > 3) {
-    spamScore += 10;
-    detectedSpamWords.push('number substitution');
-  }
-
-  return {
-    spamScore: Math.min(spamScore, 100),
-    isSpam: spamScore >= 40,
-    reasons: [...new Set(detectedSpamWords)],
-    confidence: Math.min(spamScore, 100)
-  };
+  const text = `${subject} ${body}`.toLowerCase();
+  return predictWithML(text);
 }
 
 // API Endpoint
-app.post('/api/check-spam', (req, res) => {
-  const { email, subject, body } = req.body;
+app.post('/api/check-spam', async (req, res) => {
+  try {
+    const { email, subject, body } = req.body;
 
-  if (!email || !subject || !body) {
-    return res.status(400).json({
-      error: 'Email, subject, and body are required'
+    if (!email || !subject || !body) {
+      return res.status(400).json({
+        error: 'Email, subject, and body are required'
+      });
+    }
+
+    const result = await detectSpam(email, subject, body);
+
+    res.json({
+      success: true,
+      email,
+      subject,
+      result: {
+        isSpam: result.isSpam,
+        confidence: result.confidence,
+        spamScore: result.confidence,
+        reasons: result.isSpam ? ['ML model detected spam patterns'] : ['Email appears legitimate']
+      }
     });
+  } catch (error) {
+    console.error('Error:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
-
-  const result = detectSpam(email, subject, body);
-
-  res.json({
-    success: true,
-    email,
-    subject,
-    result
-  });
 });
 
 app.get('/health', (req, res) => {

@@ -107,9 +107,10 @@ def train_with_kaggle():
         from sklearn.naive_bayes import MultinomialNB
         from sklearn.model_selection import train_test_split
         from sklearn.metrics import accuracy_score
+        import joblib
     except ImportError:
         print("❌ pandas not installed!")
-        print("Install: pip install pandas scikit-learn")
+        print("Install: pip install pandas scikit-learn joblib")
         return None
 
     try:
@@ -136,6 +137,13 @@ def train_with_kaggle():
         # Evaluate
         accuracy = accuracy_score(y_test, model.predict(X_test_tfidf))
         print(f"📈 Model Accuracy: {accuracy*100:.1f}%")
+
+        # Save models
+        joblib.dump(model, 'spam_model.pkl')
+        joblib.dump(vectorizer, 'vectorizer.pkl')
+        print("\n💾 Models saved:")
+        print("   ✅ spam_model.pkl")
+        print("   ✅ vectorizer.pkl")
 
         return model, vectorizer
 
