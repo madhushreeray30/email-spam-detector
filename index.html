@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Spam Detector</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 600px;
+      width: 100%;
+      padding: 40px;
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      color: #333;
+      font-weight: 500;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.3s;
+    }
+
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 16px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .result {
+      margin-top: 30px;
+      padding: 20px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .result.show {
+      display: block;
+    }
+
+    .result.spam {
+      background: #ffebee;
+      border: 2px solid #f44336;
+    }
+
+    .result.not-spam {
+      background: #e8f5e9;
+      border: 2px solid #4caf50;
+    }
+
+    .result-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .result.spam .result-title {
+      color: #c62828;
+    }
+
+    .result.not-spam .result-title {
+      color: #2e7d32;
+    }
+
+    .spam-score {
+      font-size: 24px;
+      font-weight: bold;
+      margin: 15px 0;
+    }
+
+    .result.spam .spam-score {
+      color: #c62828;
+    }
+
+    .result.not-spam .spam-score {
+      color: #2e7d32;
+    }
+
+    .score-bar {
+      width: 100%;
+      height: 8px;
+      background: #ddd;
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    .score-fill {
+      height: 100%;
+      background: #f44336;
+      transition: width 0.3s;
+    }
+
+    .result.not-spam .score-fill {
+      background: #4caf50;
+    }
+
+    .reasons {
+      margin-top: 15px;
+      font-size: 14px;
+    }
+
+    .reasons-title {
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #333;
+    }
+
+    .reason-tag {
+      display: inline-block;
+      background: rgba(0, 0, 0, 0.1);
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin: 4px 4px 4px 0;
+      font-size: 12px;
+      color: #333;
+    }
+
+    .loading {
+      display: none;
+      text-align: center;
+      color: #667eea;
+    }
+
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 10px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .error {
+      color: #c62828;
+      font-size: 14px;
+      margin-top: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📧 Email Spam Detector</h1>
+    <p class="subtitle">Check if an email is spam or legitimate</p>
+
+    <form id="spamForm">
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" placeholder="sender@example.com" required>
+      </div>
+
+      <div class="form-group">
+        <label for="subject">Subject</label>
+        <input type="text" id="subject" placeholder="Email subject" required>
+      </div>
+
+      <div class="form-group">
+        <label for="body">Email Body</label>
+        <textarea id="body" placeholder="Email content..." required></textarea>
+      </div>
+
+      <button type="submit">Check for Spam</button>
+    </form>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>Analyzing email...</p>
+    </div>
+
+    <div class="error" id="error"></div>
+
+    <div class="result" id="result">
+      <div class="result-title" id="resultTitle"></div>
+      <div class="spam-score" id="spamScore"></div>
+      <div class="score-bar">
+        <div class="score-fill" id="scoreFill"></div>
+      </div>
+      <div class="reasons">
+        <div class="reasons-title">Detected Issues:</div>
+        <div id="reasonsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:3001';
+
+    document.getElementById('spamForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const email = document.getElementById('email').value;
+      const subject = document.getElementById('subject').value;
+      const body = document.getElementById('body').value;
+
+      document.getElementById('loading').style.display = 'block';
+      document.getElementById('result').classList.remove('show');
+      document.getElementById('error').style.display = 'none';
+
+      try {
+        const response = await fetch(`${API_URL}/api/check-spam`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, subject, body })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Error checking spam');
+        }
+
+        const result = data.result;
+
+        // Update result display
+        const resultDiv = document.getElementById('result');
+        const resultTitle = document.getElementById('resultTitle');
+        const spamScore = document.getElementById('spamScore');
+        const scoreFill = document.getElementById('scoreFill');
+        const reasonsList = document.getElementById('reasonsList');
+
+        if (result.isSpam) {
+          resultDiv.classList.remove('not-spam');
+          resultDiv.classList.add('spam');
+          resultTitle.textContent = '🚨 This looks like SPAM';
+        } else {
+          resultDiv.classList.remove('spam');
+          resultDiv.classList.add('not-spam');
+          resultTitle.textContent = '✅ This looks LEGITIMATE';
+        }
+
+        spamScore.textContent = `${result.confidence}% Spam Confidence`;
+        scoreFill.style.width = `${result.confidence}%`;
+
+        if (result.reasons.length > 0) {
+          reasonsList.innerHTML = result.reasons
+            .map(reason => `<span class="reason-tag">${reason}</span>`)
+            .join('');
+        } else {
+          reasonsList.innerHTML = '<span class="reason-tag">No spam indicators</span>';
+        }
+
+        resultDiv.classList.add('show');
+      } catch (error) {
+        document.getElementById('error').textContent = error.message;
+        document.getElementById('error').style.display = 'block';
+      } finally {
+        document.getElementById('loading').style.display = 'none';
+      }
+    });
+  </script>
+</body>
+</html>
