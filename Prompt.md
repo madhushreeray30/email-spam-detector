@@ -1,4 +1,4 @@
-# Golden Prompt: Email Spam Detector with Machine Learning
+# Email Spam Detector with Machine Learning
 
 You are developing a full-stack email spam detection application for businesses and individuals to automatically classify incoming emails as spam or legitimate messages.
 
